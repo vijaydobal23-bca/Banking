@@ -2,6 +2,15 @@ const nodemailer = require("nodemailer");
 
 let transporter;
 
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/\"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
 function getMailConfig() {
   const user = process.env.MAIL_USER || process.env.SMTP_USER || process.env.EMAIL_USER;
   const password =
@@ -51,13 +60,15 @@ async function sendRegistrationEmail({ to, name }) {
 
   const { user } = getMailConfig();
   const from = process.env.MAIL_FROM || `Banking App <${user}>`;
+  const safeName = escapeHtml(name || "there");
+  const safeEmail = escapeHtml(to);
 
   return getTransporter().sendMail({
     from,
     to,
     subject: "Welcome to Banking App",
     text: `Hi ${name || "there"},\n\nYour Banking App account was registered successfully.\n\nYou can now sign in with ${to}.`,
-    html: `<p>Hi ${name || "there"},</p><p>Your Banking App account was registered successfully.</p><p>You can now sign in with <strong>${to}</strong>.</p>`,
+    html: `<p>Hi ${safeName},</p><p>Your Banking App account was registered successfully.</p><p>You can now sign in with <strong>${safeEmail}</strong>.</p>`,
   });
 }
 
