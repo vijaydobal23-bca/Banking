@@ -31,7 +31,10 @@ function preventLeggerModification(){
 legerSchema.pre("findOneAndUpdate" , preventLeggerModification);
 legerSchema.pre("updateOne" , preventLeggerModification);
 legerSchema.pre("deleteOne" , preventLeggerModification);
+legerSchema.pre("remove" , preventLeggerModification);
 legerSchema.pre("deleteMany" , preventLeggerModification);
+legerSchema.pre("findOneAndDelete" , preventLeggerModification);
+legerSchema.pre("findOneAndReplace" , preventLeggerModification);
 
 const legerModel = mongoose.model("leger" , legerSchema);
 module.exports = legerModel;
