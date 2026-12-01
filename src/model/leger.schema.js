@@ -7,9 +7,9 @@ const legerSchema = new mongoose.Schema({
   },
 
   transaction: {
-    type: mongoose.Schema.types.ObjectId,
+    type: mongoose.Schema.Types.ObjectId,
     ref: "transaction",
-    required: [true, "Leger must be associated with a transaciton"],
+    required: [true, "Leger must be associated with a transaction"],
     index: true,
     immutable: true,
   },
@@ -18,9 +18,20 @@ const legerSchema = new mongoose.Schema({
     type: String,
     enum: {
       values: ["CREDIT", "DEBIT"],
-      message: "Type can be either CREDIT OR CEBIT",
+      message: "Type can be either CREDIT OR DEBIT",
     },
-    required: [true, "LEger type is required"],
+    required: [true, "Leger type is required"],
     immutable: true,
   },
 });
+
+function preventLeggerModification(){
+  throw new Error("Legger entries are immutable");
+}
+legerSchema.pre("findOneAndUpdate" , preventLeggerModification);
+legerSchema.pre("updateOne" , preventLeggerModification);
+legerSchema.pre("deleteOne" , preventLeggerModification);
+legerSchema.pre("deleteMany" , preventLeggerModification);
+
+const legerModel = mongoose.model("leger" , legerSchema);
+module.exports = legerModel;
