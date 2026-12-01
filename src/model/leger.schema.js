@@ -1,3 +1,5 @@
+const mongoose = require("mongoose");
+
 const legerSchema = new mongoose.Schema({
   account: {
     type: mongoose.Schema.Types.ObjectId,

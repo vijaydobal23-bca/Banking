@@ -1,3 +1,6 @@
+const accountModel = require("../model/account.model");
+const transactionModel = require("../model/transaction.model");
+
 async function createTransaction(req, res) {
   const { fromAccount, toAccount, amount, idempotencyKey } = req.body;
   if (!fromAccount || !toAccount || !amount || !idempotencyKey) {
@@ -20,34 +23,38 @@ async function createTransaction(req, res) {
     });
   }
 
-  const isTransactionAlreadyExists = await transacitonModel.findOne({
+  const isTransactionAlreadyExists = await transactionModel.findOne({
     idempotencyKey: idempotencyKey,
   });
 
   if (isTransactionAlreadyExists) {
     if (isTransactionAlreadyExists.status == "COMPLETED") {
-      return res.status(200).josn({
+      return res.status(200).json({
         message: "Transaction already processed",
         trasaction: isTransactionAlreadyExists,
       });
     }
 
     if (isTransactionAlreadyExists.status == "PENDING") {
-      res.status(200).json({
+      return res.status(200).json({
         message: "Trensaction is processing",
       });
     }
 
-    if (isTransactionAlreadyExists.status == "failled") {
+    if (isTransactionAlreadyExists.status == "FAILED") {
       return res.status(400).json({
         message: "Trensaction is failled",
       });
     }
 
-    if (isTransactionAlreadyExists.status == "REVERSE") {
+    if (isTransactionAlreadyExists.status == "REVERSED") {
       return res.status(500).json({
         message: "Transaction is getting revert",
       });
     }
   }
 }
+
+module.exports = {
+  createTransaction,
+};

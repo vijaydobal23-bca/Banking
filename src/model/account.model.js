@@ -7,8 +7,9 @@ const accountSchema = new mongoose.Schema({
     index: true,
   },
   status :{
+    type: String,
     enum :{
-      valuse:["ACTIVE" , "FROZEN","CLOSED"],
+      values:["ACTIVE" , "FROZEN","CLOSED"],
       message:"Status must be either ACTIVE, FROZEN, or CLOSED"
     }
   },

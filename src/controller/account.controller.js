@@ -1,11 +1,13 @@
 
+const accountModel = require("../model/account.model");
+
 async function createAccountController(req ,res){
    const user = req.user;
    const acount = await accountModel.create({
-    user:user._id
+    accountNumber:user._id
    })
 
-   res.status(201).josn({
+   res.status(201).json({
     message:"Account created"
    })
 }

@@ -30,10 +30,13 @@ const transactionSchema = new mongoose.Schema({
   },
   idempotencyKey:{
     type:String,
-    rquired:[true , "Idempotency key is required for creating rransaction"],
-    iindex:true,
+    required:[true , "Idempotency key is required for creating rransaction"],
+    index:true,
     unique:true
   }
 },{
-  timestamp :true
+  timestamps :true
 });
+
+const transactionModel = mongoose.model("transaction" , transactionSchema);
+module.exports = transactionModel;
