@@ -114,7 +114,67 @@ async function createTransaction(req, res) {
   });
 }
 
+async function createInitialFundsTransaction(req ,res){
+  const { toAccount, amount,idempotencyKey } = req.body;
+  if (!toAccount || !amount || !idempotencyKey) {
+    return res.status(400).json({
+      message: "toAccount , amount and idempotancyKey are required",
+    });
+  }
+
+  const toUserAccount = await accountModel.findOne({
+    _id: toAccount,
+  }); 
+
+  if(!toUserAccount) {
+    return res.status(400).json({
+      message: "Invalid to Account",
+    });
+  }
+
+  const fromAccount = await accountModel.findOne({
+    systemAccount: true,
+    user:req.user._id
+  })
+
+  if(!fromAccount) {
+    return res.status(400).json({
+      message: "System account not found for the user",
+    });
+  }
+
+  const session = await mongoose.startSession();
+  session.startTransaction();
+  const transaction = new transactionModel({
+    fromAccount: fromAccount._id,
+    toAccount,
+    amount,
+    idempotencyKey,
+    status: "PENDING",
+  });
+
+  const debitledgerEntry = new legerModel({
+    account: fromAccount._id,
+    transaction: transaction._id,
+    type: "DEBIT",
+    amount: amount,
+  });
+
+  const creditedLedgerEntry = new legerModel({
+    account: toAccount,
+    transaction: transaction._id,
+    type: "CREDIT",
+    amount: amount,
+  });
+
+  transaction.status = "COMPLETED";
+  
+  await session.commitTransaction();
+  await session.endSession();
+} 
+
 module.exports = {
   createTransaction,
+  create
 };
  
