@@ -72,4 +72,24 @@ async function sendRegistrationEmail({ to, name }) {
   });
 }
 
-module.exports = { sendRegistrationEmail };
+
+const sendTransactionEmail = async ({ to, name, amount, toAccount }) => {
+  if (!to) {
+    throw new Error("A recipient email address is required.");
+  }
+
+  const { user } = getMailConfig();
+  const from = process.env.MAIL_FROM || `Banking App <${user}>`;
+  const safeName = escapeHtml(name || "there");
+  const safeEmail = escapeHtml(to);
+  
+  return getTransporter().sendMail({
+    from,
+    to,
+    subject: "Transaction Notification",
+    text: `Hi ${name || "there"},\n\nA transaction of ${amount} has been processed from account ${fromAccount} to account ${toAccount}.\n\nThank you for using Banking App.`,
+    html: `<p>Hi ${safeName},</p><p>A transaction of <strong>${amount}</strong> has been processed from account <strong>${fromAccount}</strong> to account <strong>${toAccount}</strong>.</p><p>Thank you for using Banking App.</p>`,
+  });
+};
+
+module.exports = { sendRegistrationEmail, sendTransactionEmail };

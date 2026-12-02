@@ -1,5 +1,7 @@
 const accountModel = require("../model/account.model");
 const transactionModel = require("../model/transaction.model");
+const sendTransactionEmail = require("../services/mail.service").sendTransactionEmail;
+const mongoose = require("mongoose");
 
 async function createTransaction(req, res) {
   const { fromAccount, toAccount, amount, idempotencyKey } = req.body;
@@ -9,7 +11,7 @@ async function createTransaction(req, res) {
     });
   }
 
-  const formUserAccount = await accountModel.findOne({
+  const fromUserAccount = await accountModel.findOne({
     _id: fromAccount,
   });
 
@@ -17,7 +19,7 @@ async function createTransaction(req, res) {
     _id: toAccount,
   });
 
-  if (!formUserAccount || !toUserAccount) {
+  if (!fromUserAccount || !toUserAccount) {
     return res.status(400).json({
       message: "Invalid fromAccount or to Account",
     });
@@ -53,6 +55,55 @@ async function createTransaction(req, res) {
       });
     }
   }
+
+  const balance = await fromUserAccount.getBalance();
+  if(balance < amount) {
+    return res.status(400).json({
+      message: "Insufficient balance",
+    });
+  }
+
+  // Proceed with transaction creation
+  const session = await mongoose.startSession();
+  session.startTransaction();
+  const transaction = new transactionModel({
+    fromAccount,
+    toAccount,
+    amount,
+    idempotencyKey,
+    status: "PENDING",
+  },{ session });
+
+
+  const debitledgerEntry = new legerModel({
+    account: fromAccount,
+    type: "DEBIT",
+    amount: amount,
+  },{ session });
+
+  const creditedLedgerEntry = new legerModel({
+    account: toAccount,
+    type: "CREDIT",
+    amount: amount,
+  },{ session });
+
+  transaction.status = "COMPLETED";
+  await transaction.save({ session });
+  session.commitTransaction();
+  session.endSession();
+
+  await sendTransactionEmail({
+    to: toUserAccount.email,
+    name: toUserAccount.name,
+    amount: amount,
+    toAccount: toAccount
+  });
+
+
+  return res.status(200).json({
+    message: "Transaction completed successfully",
+    transaction,
+  });
 }
 
 module.exports = {
