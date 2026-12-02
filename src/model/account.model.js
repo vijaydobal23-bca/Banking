@@ -1,5 +1,5 @@
 const mongoose = require("mongoose");
-const legerModel = require("../models/leger.model");
+const legerModel = require("./leger.schema");
 const accountSchema = new mongoose.Schema(
   {
     accountNumber: {
@@ -33,21 +33,17 @@ accountSchema.methods.getBalance = async function () {
       },
     },
     {
-      $grpup: {
+      $group: {
         _id: null,
         totalDebit: {
           $sum: {
-            $where: {
-              $cond: [{ $eq: ["$type", "DEBIT"] }, "$amount", 0],
-            },
+            $cond: [{ $eq: ["$type", "DEBIT"] }, "$amount", 0],
           },
         },
 
         totalCredit: {
           $sum: {
-            $where: {
-              $cond: [{ $eq: ["$type", "CREDIT"] }, "$amount", 0],
-            },
+            $cond: [{ $eq: ["$type", "CREDIT"] }, "$amount", 0],
           },
         },
       },
@@ -58,8 +54,8 @@ accountSchema.methods.getBalance = async function () {
     return 0;
   }
 
+  return balanceData[0].totalCredit - balanceData[0].totalDebit;
 }
 
 const accountModel = mongoose.model("Account", accountSchema);
-accountModel.aggrigate;
 module.exports = accountModel;

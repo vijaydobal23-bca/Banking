@@ -73,7 +73,7 @@ async function sendRegistrationEmail({ to, name }) {
 }
 
 
-const sendTransactionEmail = async ({ to, name, amount, toAccount }) => {
+const sendTransactionEmail = async ({ to, name, amount, fromAccount, toAccount }) => {
   if (!to) {
     throw new Error("A recipient email address is required.");
   }

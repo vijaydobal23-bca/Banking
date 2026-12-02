@@ -1,5 +1,6 @@
 const accountModel = require("../model/account.model");
 const transactionModel = require("../model/transaction.model");
+const legerModel = require("../model/leger.schema");
 const sendTransactionEmail = require("../services/mail.service").sendTransactionEmail;
 const mongoose = require("mongoose");
 
@@ -15,9 +16,11 @@ async function createTransaction(req, res) {
     _id: fromAccount,
   });
 
-  const toUserAccount = await accountModel.findOne({
-    _id: toAccount,
-  });
+  const toUserAccount = await accountModel
+    .findOne({
+      _id: toAccount,
+    })
+    .populate("accountNumber");
 
   if (!fromUserAccount || !toUserAccount) {
     return res.status(400).json({
@@ -72,30 +75,35 @@ async function createTransaction(req, res) {
     amount,
     idempotencyKey,
     status: "PENDING",
-  },{ session });
+  });
 
 
   const debitledgerEntry = new legerModel({
     account: fromAccount,
+    transaction: transaction._id,
     type: "DEBIT",
     amount: amount,
-  },{ session });
+  });
 
   const creditedLedgerEntry = new legerModel({
     account: toAccount,
+    transaction: transaction._id,
     type: "CREDIT",
     amount: amount,
-  },{ session });
+  });
 
+  await debitledgerEntry.save({ session });
+  await creditedLedgerEntry.save({ session });
   transaction.status = "COMPLETED";
   await transaction.save({ session });
-  session.commitTransaction();
-  session.endSession();
+  await session.commitTransaction();
+  await session.endSession();
 
   await sendTransactionEmail({
-    to: toUserAccount.email,
-    name: toUserAccount.name,
+    to: toUserAccount.accountNumber?.email,
+    name: toUserAccount.accountNumber?.name,
     amount: amount,
+    fromAccount: fromAccount,
     toAccount: toAccount
   });
 
