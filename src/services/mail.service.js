@@ -14,11 +14,7 @@ function escapeHtml(value) {
 function getMailConfig() {
   const user = process.env.MAIL_USER || process.env.SMTP_USER || process.env.EMAIL_USER;
   const password =
-    process.env.MAIL_APP_PASSWORD ||
-    process.env.SMTP_APP_PASSWORD ||
-    process.env.EMAIL_APP_PASSWORD ||
-    process.env.EMAIL_PASS;
-
+    process.env.APP_PASSWORD
   if (!user || !password) {
     throw new Error(
       "Email is not configured. Set MAIL_USER and MAIL_APP_PASSWORD in .env."

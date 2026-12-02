@@ -4,6 +4,29 @@ const jwt = require("jsonwebtoken");
 const { sendRegistrationEmail } = require("../services/mail.service");
 
 
+function issueAuthSession(res, user, statusCode, message, extra = {}) {
+  user.password = undefined;
+
+  const token = jwt.sign(
+    { id: user._id, role: user.role },
+    process.env.JWT_SECRET,
+    { expiresIn: "7d" }
+  );
+
+  res.cookie("token", token, {
+    httpOnly: true,
+    sameSite: "strict",
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+  });
+
+  return res.status(statusCode).json({
+    message,
+    success: true,
+    user,
+    ...extra,
+  });
+}
+
 async function userRegisterController(req, res) {
   try {
     const { name, email, password } = req.body;
@@ -15,7 +38,8 @@ async function userRegisterController(req, res) {
       });
     }
 
-    const isUserExist = await userModel.findOne({ email });
+    const normalizedEmail = String(email).trim().toLowerCase();
+    const isUserExist = await userModel.findOne({ email: normalizedEmail });
 
     if (isUserExist) {
       return res.status(400).json({
@@ -24,7 +48,13 @@ async function userRegisterController(req, res) {
       });
     }
 
-    const user = await userModel.create({ name, email, password });
+    // Force USER role on public signup; never allow client role escalation.
+    const user = await userModel.create({
+      name: String(name).trim(),
+      email: normalizedEmail,
+      password,
+      role: "USER",
+    });
 
     let emailSent = true;
     try {
@@ -34,28 +64,64 @@ async function userRegisterController(req, res) {
       console.error("Registration email could not be sent:", mailError.message);
     }
 
-    // Never return the password hash in the API response.
-    user.password = undefined;
-
-    const token = jwt.sign(
-      { id: user._id },
-      process.env.JWT_SECRET,
-      { expiresIn: "7d" }
-    );
-
-    res.cookie("token", token, {
-      httpOnly: true,
-      sameSite: "strict",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
+    return issueAuthSession(res, user, 201, "User registered successfully", { emailSent });
+  } catch (error) {
+    if (error.name === "ValidationError") {
+      const firstMsg = Object.values(error.errors)[0]?.message || "Invalid registration details";
+      return res.status(400).json({
+        message: firstMsg,
+        success: false,
+      });
+    }
+    return res.status(500).json({
+      message: "Internal server error",
+      success: false,
     });
+  }
+}
 
-    return res.status(201).json({
-      message: "User registered successfully",
-      success: true,
-      emailSent,
-      user,
+async function authenticateCredentials(req, res, { staffOnly = false } = {}) {
+  const { email, password } = req.body;
+
+  if (!email || !password) {
+    return res.status(400).json({
+      message: "Please provide email and password",
+      success: false,
     });
+  }
 
+  const normalizedEmail = String(email).trim().toLowerCase();
+  const user = await userModel.findOne({ email: normalizedEmail }).select("+password");
+
+  if (!user) {
+    return res.status(404).json({
+      message: "User not found",
+      success: false,
+    });
+  }
+
+  const isPasswordMatch = await user.comparePassword(password);
+
+  if (!isPasswordMatch) {
+    return res.status(401).json({
+      message: "Invalid credentials",
+      success: false,
+    });
+  }
+
+  if (staffOnly && user.role !== "ADMIN" && user.role !== "EMPLOYEE") {
+    return res.status(403).json({
+      message: "Access denied. Authorized bank admin or employee credentials required.",
+      success: false,
+    });
+  }
+
+  return issueAuthSession(res, user, 200, "Login successful");
+}
+
+async function userLoginController(req, res) {
+  try {
+    return await authenticateCredentials(req, res, { staffOnly: false });
   } catch (error) {
     return res.status(500).json({
       message: "Internal server error",
@@ -64,62 +130,22 @@ async function userRegisterController(req, res) {
   }
 }
 
-
-async function userLoginController(req, res) {
+async function adminLoginController(req, res) {
   try {
-    const { email, password } = req.body;
-
-    if (!email || !password) {
-      return res.status(400).json({
-        message: "Please provide email and password",
-        success: false,
-      });
-    }
-
-    const user = await userModel.findOne({ email }).select("+password");
-
-    if (!user) {
-      return res.status(404).json({
-        message: "User not found",
-        success: false,
-      });
-    }
-
-    const isPasswordMatch = await user.comparePassword(password);
-
-    if (!isPasswordMatch) {
-      return res.status(401).json({
-        message: "Invalid credentials",
-        success: false,
-      });
-    }
-
-    const token = jwt.sign(
-      { id: user._id },
-      process.env.JWT_SECRET,
-      { expiresIn: "7d" }
-    );
-
-    res.cookie("token", token, {
-      httpOnly: true,
-      sameSite: "strict",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
-
-    user.password = undefined;
-
-    return res.status(200).json({
-      message: "Login successful",
-      success: true,
-      user,
-    });
-
+    return await authenticateCredentials(req, res, { staffOnly: true });
   } catch (error) {
     return res.status(500).json({
       message: "Internal server error",
       success: false,
     });
   }
+}
+
+async function getCurrentUserController(req, res) {
+  return res.status(200).json({
+    success: true,
+    user: req.user,
+  });
 }
 
 
@@ -149,6 +175,7 @@ async function userLogoutController(req, res) {
 module.exports = {
   userRegisterController,
   userLoginController,
+  adminLoginController,
   userLogoutController,
-
+  getCurrentUserController,
 };

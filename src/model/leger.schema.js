@@ -3,7 +3,7 @@ const mongoose = require("mongoose");
 const legerSchema = new mongoose.Schema({
   account: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: "account",
+    ref: "Account",
     required: [true, "leger must be associate with an account"],
     immutable: true,
   },
@@ -25,7 +25,14 @@ const legerSchema = new mongoose.Schema({
     required: [true, "Leger type is required"],
     immutable: true,
   },
-});
+
+  amount: {
+    type: Number,
+    required: [true, "Amount is required"],
+    min: [0, "Amount cannot be negative"],
+    immutable: true,
+  },
+}, { timestamps: true });
 
 function preventLeggerModification(){
   throw new Error("Legger entries are immutable");
